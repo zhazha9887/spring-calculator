@@ -201,7 +201,7 @@ const G_MODULUS = 73500; // SUS304 剪切模數 (N/mm^2)
 function getStarHTML(score10) {
     const star5 = score10 / 2;
     const fullStars = Math.floor(star5);
-    const hasHalf = (star5 - fullStars) >= 0.5;
+    const hasHalf = (star5 - fullStars) >= 0.4;
     const emptyStars = 5 - fullStars - (hasHalf ? 1 : 0);
 
     let html = '';
@@ -267,6 +267,24 @@ function calculateSpring() {
     // 彈簧指數 (Spring Index C = D2/d)
     const C = D2 / wireD;
 
+    // 處理 C 值詳細分級、顏色標籤與分數
+    let cTagHTML = '';
+    let score = 10.0;
+
+    if (C < 4.0 || C > 12.0) {
+        cTagHTML = `<span class="c-tag c-red">🔴 C = ${C.toFixed(2)} (超出常規範圍)</span>`;
+        score = Math.max(2.0, 10.0 - Math.abs(C - 8) * 1.5);
+    } else if (C >= 7.0 && C <= 9.0) {
+        cTagHTML = `<span class="c-tag c-green">🟢 C = ${C.toFixed(2)} (7~9 幾乎所有工廠都喜歡)</span>`;
+        score = 10.0;
+    } else if (C >= 6.0 && C <= 10.0) {
+        cTagHTML = `<span class="c-tag c-lightgreen">🟢 C = ${C.toFixed(2)} (6~10 最佳加工區間)</span>`;
+        score = 9.0;
+    } else {
+        cTagHTML = `<span class="c-tag c-orange">🟠 C = ${C.toFixed(2)} (4~12 可加工區間)</span>`;
+        score = 7.5;
+    }
+
     // 力學計算
     const K_Nmm = (G_MODULUS * Math.pow(wireD, 4)) / (8 * Math.pow(D2, 3) * n);
     const K_gfmm = K_Nmm / 0.00981;
@@ -287,31 +305,14 @@ function calculateSpring() {
     document.getElementById('resSolidH').innerText = solidH.toFixed(2) + ' mm';
     document.getElementById('resMargin').innerText = margin.toFixed(2) + ' mm';
 
-    // 處理 C 值詳細分級與顏色標籤
-    let cTagHTML = '';
-    let score = 10.0;
-
-    if (C < 4.0 || C > 12.0) {
-        cTagHTML = `<span class="c-tag c-red">🔴 C = ${C.toFixed(2)} (超出常規範圍)</span>`;
-        score = Math.max(2.0, 10.0 - Math.abs(C - 8) * 1.5);
-    } else if (C >= 7.0 && C <= 9.0) {
-        cTagHTML = `<span class="c-tag c-green">🟢 C = ${C.toFixed(2)} (7~9 幾乎所有工廠都喜歡)</span>`;
-        score = 10.0;
-    } else if (C >= 6.0 && C <= 10.0) {
-        cTagHTML = `<span class="c-tag c-lightgreen">🟢 C = ${C.toFixed(2)} (6~10 最佳加工區間)</span>`;
-        score = 9.0;
-    } else { // 4~12 扣除 6~10
-        cTagHTML = `<span class="c-tag c-orange">🟠 C = ${C.toFixed(2)} (4~12 可加工區間)</span>`;
-        score = 7.5;
-    }
-
+    // 填寫表格數據
     document.getElementById('resIndexCell').innerHTML = cTagHTML;
     document.getElementById('resCoilsDetail').innerText = `有效 ${n} 圈 / 支承 ${n0} 圈`;
     document.getElementById('resD2D1').innerText = `${D2.toFixed(2)} / ${D1.toFixed(2)} mm`;
     document.getElementById('resK').innerText = `${K_gfmm.toFixed(1)} gf/mm (${K_Nmm.toFixed(2)} N/mm)`;
     document.getElementById('resL').innerText = expL.toFixed(1) + ' mm';
 
-    // 帶星星的綜合評分
+    // ★ 修正重點：先算出星星 HTML 再寫入 DOM ★
     const starHTML = getStarHTML(score);
     document.getElementById('resScore').innerHTML = `<b>${score.toFixed(1)} / 10 分</b> <span class="stars-inline">${starHTML}</span>`;
 
