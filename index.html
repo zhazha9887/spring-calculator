@@ -37,11 +37,14 @@
         .card-force .value { color: #1b4f72; }
 
         /* 彈簧指數 C 值動態色彩標籤 */
-        .c-tag { display: inline-block; padding: 4px 10px; border-radius: 12px; font-weight: bold; font-size: 0.9em; margin-left: 8px; }
+        .c-tag { display: inline-block; padding: 4px 10px; border-radius: 12px; font-weight: bold; font-size: 0.9em; }
         .c-red { background: #fadbd8; color: #78281f; border: 1px solid #f5b7b1; }
         .c-orange { background: #fdebd0; color: #7e5109; border: 1px solid #fad7a0; }
         .c-lightgreen { background: #e8f8f5; color: #117864; border: 1px solid #a3e4d7; }
         .c-green { background: #d4efdf; color: #145a32; border: 1px solid #a9dfbf; }
+
+        /* 星星樣式 */
+        .stars-inline { color: #f39c12; letter-spacing: 2px; margin-left: 8px; font-size: 1.1em; }
 
         table { width: 100%; border-collapse: collapse; margin-top: 15px; }
         th, td { padding: 10px 12px; border: 1px solid #e0e0e0; text-align: left; }
@@ -194,6 +197,20 @@
 <script>
 const G_MODULUS = 73500; // SUS304 剪切模數 (N/mm^2)
 
+// 計算星星圖示 (滿分 5 星，支援半星)
+function getStarHTML(score10) {
+    const star5 = score10 / 2;
+    const fullStars = Math.floor(star5);
+    const hasHalf = (star5 - fullStars) >= 0.5;
+    const emptyStars = 5 - fullStars - (hasHalf ? 1 : 0);
+
+    let html = '';
+    for (let i = 0; i < fullStars; i++) html += '★';
+    if (hasHalf) html += '⯨';
+    for (let i = 0; i < emptyStars; i++) html += '☆';
+    return html;
+}
+
 function calculateSpring() {
     const D = parseFloat(document.getElementById('outerD').value);
     const spaceL = parseFloat(document.getElementById('spaceL').value);
@@ -282,7 +299,7 @@ function calculateSpring() {
         score = 10.0;
     } else if (C >= 6.0 && C <= 10.0) {
         cTagHTML = `<span class="c-tag c-lightgreen">🟢 C = ${C.toFixed(2)} (6~10 最佳加工區間)</span>`;
-        score = 9.2;
+        score = 9.0;
     } else { // 4~12 扣除 6~10
         cTagHTML = `<span class="c-tag c-orange">🟠 C = ${C.toFixed(2)} (4~12 可加工區間)</span>`;
         score = 7.5;
@@ -293,7 +310,10 @@ function calculateSpring() {
     document.getElementById('resD2D1').innerText = `${D2.toFixed(2)} / ${D1.toFixed(2)} mm`;
     document.getElementById('resK').innerText = `${K_gfmm.toFixed(1)} gf/mm (${K_Nmm.toFixed(2)} N/mm)`;
     document.getElementById('resL').innerText = expL.toFixed(1) + ' mm';
-    document.getElementById('resScore').innerText = `${score.toFixed(1)} / 10 分`;
+
+    // 帶星星的綜合評分
+    const starHTML = getStarHTML(score);
+    document.getElementById('resScore').innerHTML = `<b>${score.toFixed(1)} / 10 分</b> <span class="stars-inline">${starHTML}</span>`;
 
     // 診斷說明文字
     const statusBox = document.getElementById('statusBox');
