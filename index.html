@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>圓柱螺旋壓縮彈簧尺寸計算機</title>
+    <style>
+        * { box-sizing: border-box; font-family: 'Segoe UI', "Microsoft JhengHei", Arial, sans-serif; }
+        body { background-color: #f4f7f6; margin: 0; padding: 20px; color: #333; }
+        .container { max-width: 800px; margin: 0 auto; background: white; padding: 30px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+        h1 { text-align: center; color: #2c3e50; margin-bottom: 5px; }
+        p.subtitle { text-align: center; color: #7f8c8d; margin-top: 0; margin-bottom: 25px; }
+        .section-title { border-left: 4px solid #3498db; padding-left: 10px; font-weight: bold; font-size: 1.1em; color: #2c3e50; margin-top: 20px; margin-bottom: 15px; }
+        .input-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 15px; }
+        .form-group { display: flex; flex-direction: column; }
+        label { font-size: 0.9em; font-weight: 600; color: #34495e; margin-bottom: 5px; }
+        input, select { padding: 10px; border: 1px solid #ccc; border-radius: 6px; font-size: 1em; transition: border-color 0.2s; }
+        input:focus, select:focus { border-color: #3498db; outline: none; }
+        button { width: 100%; background: #3498db; color: white; border: none; padding: 12px; font-size: 1.1em; font-weight: bold; border-radius: 6px; cursor: pointer; margin-top: 25px; transition: background 0.2s; }
+        button:hover { background: #2980b9; }
+        .results { margin-top: 30px; display: none; }
+        .result-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-bottom: 20px; }
+        .card { background: #ecf0f1; padding: 15px; border-radius: 8px; text-align: center; }
+        .card .value { font-size: 1.5em; font-weight: bold; color: #2c3e50; margin-top: 5px; }
+        .card .label { font-size: 0.85em; color: #7f8c8d; }
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        th, td { padding: 10px 12px; border: 1px solid #e0e0e0; text-align: left; }
+        th { background: #f8f9fa; font-weight: 600; color: #34495e; }
+        .status-box { padding: 15px; border-radius: 6px; margin-top: 15px; font-weight: bold; }
+        .status-success { background-color: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+        .status-warning { background-color: #fff3cd; color: #856404; border: 1px solid #ffeeba; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>壓簧尺寸推算與工程驗證</h1>
+    <p class="subtitle">公式：H0 = n×t + (n0 - 0.5)×d</p>
+
+    <div class="section-title">1. 輸入機構空間條件</div>
+    <div class="input-grid">
+        <div class="form-group">
+            <label for="outerD">彈簧外徑 D (mm)</label>
+            <input type="number" id="outerD" step="0.1" value="2.0" placeholder="例如：2.0">
+        </div>
+        <div class="form-group">
+            <label for="spaceL">放彈簧空間長度 (mm)</label>
+            <input type="number" id="spaceL" step="0.1" value="6.5" placeholder="自由狀態空間">
+        </div>
+        <div class="form-group">
+            <label for="compL">壓縮後的空間 (mm)</label>
+            <input type="number" id="compL" step="0.05" value="5.35" placeholder="壓到底的空間">
+        </div>
+    </div>
+
+    <div class="section-title">2. 選填參數 (留空則自動代入經驗推薦值)</div>
+    <div class="input-grid">
+        <div class="form-group">
+            <label for="wireD">指定線徑 d (mm)</label>
+            <input type="number" id="wireD" step="0.05" placeholder="例如：0.25 或 0.3">
+        </div>
+        <div class="form-group">
+            <label for="targetH0">指定自由高度 H0 (mm)</label>
+            <input type="number" id="targetH0" step="0.1" placeholder="留空自動為空間+預壓量">
+        </div>
+        <div class="form-group">
+            <label for="n0">支承圈數 n0 (兩端總共)</label>
+            <select id="n0">
+                <option value="2.0" selected>2.0 圈 (常規，上下各1圈緊並磨平)</option>
+                <option value="1.5">1.5 圈</option>
+                <option value="2.5">2.5 圈</option>
+            </select>
+        </div>
+    </div>
+
+    <button onclick="calculateSpring()">開始計算彈簧尺寸</button>
+
+    <div class="results" id="resultsBlock">
+        <div class="section-title">3. 計算與設計建議</div>
+        
+        <div class="result-cards">
+            <div class="card">
+                <div class="label">自由高度 H0</div>
+                <div class="value" id="resH0">-</div>
+            </div>
+            <div class="card">
+                <div class="label">線徑 d</div>
+                <div class="value" id="resD">-</div>
+            </div>
+            <div class="card">
+                <div class="label">有效圈數 n / 總圈數 n1</div>
+                <div class="value" id="resCoils">-</div>
+            </div>
+            <div class="card">
+                <div class="label">節距 t</div>
+                <div class="value" id="resT">-</div>
+            </div>
+        </div>
+
+        <table>
+            <tr><th>項目</th><th>符號 / 計算式</th><th>數值</th></tr>
+            <tr><td>中徑 D2</td><td>D - d</td><td id="resD2"></td></tr>
+            <tr><td>內徑 D1</td><td>D - 2d</td><td id="resD1"></td></tr>
+            <tr><td>實心高度 (壓扁極限)</td><td>n1 × d</td><td id="resSolidH"></td></tr>
+            <tr><td>壓到底時的安全裕度</td><td>壓縮空間 - 實心高度</td><td id="resMargin"></td></tr>
+            <tr><td>展開長度 L</td><td>≈ π × D2 × n1</td><td id="resL"></td></tr>
+        </table>
+
+        <div id="statusBox" class="status-box"></div>
+    </div>
+</div>
+
+<script>
+function calculateSpring() {
+    const D = parseFloat(document.getElementById('outerD').value);
+    const spaceL = parseFloat(document.getElementById('spaceL').value);
+    const compL = parseFloat(document.getElementById('compL').value);
+    let wireD = parseFloat(document.getElementById('wireD').value);
+    let targetH0 = parseFloat(document.getElementById('targetH0').value);
+    const n0 = parseFloat(document.getElementById('n0').value);
+
+    if (isNaN(D) || isNaN(spaceL) || isNaN(compL)) {
+        alert("請填寫完整的機構空間條件 (外徑、空間長度、壓縮空間)");
+        return;
+    }
+
+    // 1. 自動推導常規線徑 (若未指定)
+    if (isNaN(wireD)) {
+        if (D <= 2.5) {
+            wireD = spaceL <= 10 ? 0.25 : 0.3;
+        } else if (D <= 4.0) {
+            wireD = 0.4;
+        } else {
+            wireD = 0.5;
+        }
+    }
+
+    // 2. 決定目標自由高度 H0 (若未指定)
+    if (isNaN(targetH0)) {
+        // 設定約 0.2 ~ 1.0mm 的預壓量，防止晃動
+        const preLoad = (spaceL <= 10) ? 0.2 : 1.0;
+        targetH0 = spaceL + preLoad;
+    }
+
+    // 3. 推算圈數與節距
+    const D2 = D - wireD;
+    const D1 = D - 2 * wireD;
+
+    // 經驗值：常規節距 t 通常在 1.1d ~ 1.5d + d 的感官比例，針對微型彈簧通常取 1.2 ~ 1.5mm
+    let t = (D <= 2.5) ? 1.25 : 1.6;
+    
+    // 根據公式倒推有效圈數 n: H0 = n*t + (n0 - 0.5)*d  =>  n = (H0 - (n0 - 0.5)*d) / t
+    let n = (targetH0 - (n0 - 0.5) * wireD) / t;
+    
+    // 將圈數取最接近的 0.5 圈（方便加工）
+    n = Math.max(3.0, Math.round(n * 2) / 2);
+    
+    // 重新修正精確的節距 t
+    t = (targetH0 - (n0 - 0.5) * wireD) / n;
+
+    const n1 = n + n0;
+    const solidH = n1 * wireD;
+    const margin = compL - solidH;
+    const expL = Math.PI * D2 * n1;
+
+    // 顯示結果
+    document.getElementById('resH0').innerText = targetH0.toFixed(2) + ' mm';
+    document.getElementById('resD').innerText = wireD.toFixed(2) + ' mm';
+    document.getElementById('resCoils').innerText = `${n} / ${n1} 圈`;
+    document.getElementById('resT').innerText = t.toFixed(2) + ' mm';
+
+    document.getElementById('resD2').innerText = D2.toFixed(2) + ' mm';
+    document.getElementById('resD1').innerText = D1.toFixed(2) + ' mm';
+    document.getElementById('resSolidH').innerText = solidH.toFixed(2) + ' mm';
+    document.getElementById('resMargin').innerText = margin.toFixed(2) + ' mm';
+    document.getElementById('resL').innerText = expL.toFixed(1) + ' mm';
+
+    // 4. 安全驗證診斷
+    const statusBox = document.getElementById('statusBox');
+    if (margin < 0.5) {
+        statusBox.className = "status-box status-warning";
+        statusBox.innerHTML = `⚠️ 警告：壓縮裕度不足 (${margin.toFixed(2)} mm)！<br>壓到底時非常容易密著卡死，建議：<br>1. 減小線徑 d<br>2. 減少有效圈數 n`;
+    } else {
+        statusBox.className = "status-box status-success";
+        statusBox.innerHTML = `✅ 設計合格！<br>• 預壓量：${(targetH0 - spaceL).toFixed(2)} mm (放進空間穩固不晃動)<br>• 壓縮裕度：${margin.toFixed(2)} mm (壓到底不卡死)`;
+    }
+
+    document.getElementById('resultsBlock').style.display = 'block';
+}
+</script>
+
+</body>
+</html>
