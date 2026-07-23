@@ -4,6 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>壓簧尺寸與彈力計算機</title>
+    <!-- 分頁小圖示：使用齒輪 Emoji -->
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
     <style>
         * { box-sizing: border-box; font-family: 'Segoe UI', "Microsoft JhengHei", Arial, sans-serif; }
         body { background-color: #f4f7f6; margin: 0; padding: 20px; color: #333; }
@@ -19,12 +21,15 @@
         button { width: 100%; background: #27ae60; color: white; border: none; padding: 12px; font-size: 1.1em; font-weight: bold; border-radius: 6px; cursor: pointer; margin-top: 25px; transition: background 0.2s; }
         button:hover { background: #219150; }
         .results { margin-top: 30px; display: none; }
-        .result-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 15px; margin-bottom: 20px; }
-        .card { background: #ecf0f1; padding: 15px; border-radius: 8px; text-align: center; }
-        .card .value { font-size: 1.4em; font-weight: bold; color: #2c3e50; margin-top: 5px; }
+        .result-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 20px; }
+        .card { background: #ecf0f1; padding: 12px; border-radius: 8px; text-align: center; }
+        .card .value { font-size: 1.3em; font-weight: bold; color: #2c3e50; margin-top: 5px; }
         .card .label { font-size: 0.85em; color: #7f8c8d; }
         .card-highlight { background: #e8f8f5; border: 1px solid #a3e4d7; }
         .card-highlight .value { color: #16a085; }
+        .card-star { background: #fef9e7; border: 1px solid #f9e79f; }
+        .card-star .value { color: #f39c12; }
+        .stars { font-size: 1.1em; letter-spacing: 2px; color: #f1c40f; margin-top: 3px; }
         table { width: 100%; border-collapse: collapse; margin-top: 15px; }
         th, td { padding: 10px 12px; border: 1px solid #e0e0e0; text-align: left; }
         th { background: #f8f9fa; font-weight: 600; color: #34495e; }
@@ -37,7 +42,7 @@
 
 <div class="container">
     <h1>壓簧尺寸與彈力計算機</h1>
-    <p class="subtitle">自動適配常規好加工尺寸 • 含彈力(gf)精確驗證</p>
+    <p class="subtitle">自動適配常規好加工尺寸 • 含彈力(gf)與加工評分驗證</p>
 
     <div class="section-title">1. 機構空間與受力需求</div>
     <div class="input-grid">
@@ -116,10 +121,16 @@
                 <div class="label">壓到底受力 F2</div>
                 <div class="value" id="resF2">-</div>
             </div>
+            <div class="card card-star">
+                <div class="label">加工性評分 (滿分10)</div>
+                <div class="value" id="resScore">-</div>
+                <div class="stars" id="resStars"></div>
+            </div>
         </div>
 
         <table>
             <tr><th>項目</th><th>符號 / 公式</th><th>數值</th></tr>
+            <tr><td>彈簧指數 (Spring Index)</td><td>C = D2 / d</td><td id="resIndex"></td></tr>
             <tr><td>中徑 D2 / 內徑 D1</td><td>D - d / D - 2d</td><td id="resD2D1"></td></tr>
             <tr><td>節距 t</td><td>(H0 - (n0-0.5)d) / n</td><td id="resT"></td></tr>
             <tr><td>彈簧剛性 K (K值)</td><td>G·d⁴ / (8·D2³·n)</td><td id="resK"></td></tr>
@@ -133,9 +144,21 @@
 </div>
 
 <script>
-// 常規標準線徑庫 (mm)
-const STANDARD_WIRES = [0.15, 0.20, 0.25, 0.30, 0.35, 0.40, 0.45, 0.50, 0.60, 0.70, 0.80];
 const G_MODULUS = 73500; // SUS304 剪切模數 (N/mm^2)
+
+// 計算星星圖示 (滿分 5 星，含半星)
+function getStarHTML(score10) {
+    const star5 = score10 / 2; // 轉為 5 星制
+    const fullStars = Math.floor(star5);
+    const hasHalf = (star5 - fullStars) >= 0.5;
+    const emptyStars = 5 - fullStars - (hasHalf ? 1 : 0);
+
+    let html = '';
+    for (let i = 0; i < fullStars; i++) html += '★';
+    if (hasHalf) html += '⯨'; // 半星符號
+    for (let i = 0; i < emptyStars; i++) html += '☆';
+    return html;
+}
 
 function calculateSpring() {
     const D = parseFloat(document.getElementById('outerD').value);
@@ -160,51 +183,58 @@ function calculateSpring() {
 
     // 2. 自動決定自由高度 H0 (若未指定)
     if (isNaN(targetH0)) {
-        const preLoad = (spaceL <= 10) ? 1.5 : 2.0; // 給予常規扎實預壓量
+        const preLoad = (spaceL <= 10) ? 1.5 : 2.0;
         targetH0 = spaceL + preLoad;
     }
 
-    // 3. 計算圈數與節距 (確保圈數為常規 0.5 圈倍數)
+    // 3. 計算圈數與節距
     const D2 = D - wireD;
     const D1 = D - 2 * wireD;
     
-    // 行程量
-    const preDeflection = targetH0 - spaceL; // 預壓變形量
-    const maxDeflection = targetH0 - compL;  // 最大壓縮變形量
+    const preDeflection = targetH0 - spaceL;
+    const maxDeflection = targetH0 - compL;
 
-    let n = 5.5; // 預設常規有效圈數
+    let n = 5.5;
     
-    // 如果有輸入目標受力 F2 (gf)，則倒推最適合的常規圈數 n
     if (!isNaN(targetF) && targetF > 0) {
-        // targetF (gf) -> N: targetF * 0.00981
         const targetN = targetF * 0.00981;
-        // K = targetN / maxDeflection
         const requiredK = targetN / maxDeflection;
-        // K = (G * d^4) / (8 * D2^3 * n)  =>  n = (G * d^4) / (8 * D2^3 * requiredK)
         let exactN = (G_MODULUS * Math.pow(wireD, 4)) / (8 * Math.pow(D2, 3) * requiredK);
-        // 四捨五入到最近的 0.5 圈（常規加工）
         n = Math.max(3.0, Math.round(exactN * 2) / 2);
     } else {
-        // 沒輸入受力時，根據自由高度與常規節距 (約1.2d~1.5d) 推算圈數
         let approxT = wireD * 4.5;
         let exactN = (targetH0 - (n0 - 0.5) * wireD) / approxT;
         n = Math.max(3.0, Math.round(exactN * 2) / 2);
     }
 
-    // 計算精確常規節距 t
     const t = (targetH0 - (n0 - 0.5) * wireD) / n;
     const n1 = n + n0;
     const solidH = n1 * wireD;
     const margin = compL - solidH;
     const expL = Math.PI * D2 * n1;
 
+    // 彈簧指數 (Spring Index C = D2/d)
+    const C = D2 / wireD;
+
+    // 計算加工難易度評分 (滿分 10 分)
+    let score = 10.0;
+    if (C < 4.0) {
+        score = Math.max(1.0, 10.0 - (4.0 - C) * 3.0); // 太緊，扣分重
+    } else if (C > 12.0) {
+        score = Math.max(2.0, 10.0 - (C - 12.0) * 1.0); // 太鬆，扣分輕
+    } else {
+        // 黃金區間 C = 5~9 為完美 10 分，邊界稍微微扣
+        if (C < 5.0) score = 9.0 + (C - 4.0);
+        else if (C > 9.0) score = 10.0 - (C - 9.0) * 0.3;
+        else score = 10.0;
+    }
+
     // 力學計算
-    // K (N/mm) = (G * d^4) / (8 * D2^3 * n)
     const K_Nmm = (G_MODULUS * Math.pow(wireD, 4)) / (8 * Math.pow(D2, 3) * n);
-    const K_gfmm = K_Nmm / 0.00981; // 轉為 gf/mm
+    const K_gfmm = K_Nmm / 0.00981;
     
-    const F1_gf = Math.max(0, preDeflection * K_gfmm); // 預壓受力 (gf)
-    const F2_gf = Math.max(0, maxDeflection * K_gfmm); // 壓到底受力 (gf)
+    const F1_gf = Math.max(0, preDeflection * K_gfmm);
+    const F2_gf = Math.max(0, maxDeflection * K_gfmm);
 
     // 顯示結果
     document.getElementById('resH0').innerText = targetH0.toFixed(2) + ' mm';
@@ -213,6 +243,11 @@ function calculateSpring() {
     document.getElementById('resF1').innerText = Math.round(F1_gf) + ' gf';
     document.getElementById('resF2').innerText = Math.round(F2_gf) + ' gf';
 
+    // 評分與星級
+    document.getElementById('resScore').innerText = `${score.toFixed(1)} / 10`;
+    document.getElementById('resStars').innerHTML = getStarHTML(score);
+
+    document.getElementById('resIndex').innerHTML = `<b>${C.toFixed(2)}</b> ${(C>=4 && C<=12) ? ' (黃金加工區間)' : ' (較難加工)'}`;
     document.getElementById('resD2D1').innerText = `${D2.toFixed(2)} / ${D1.toFixed(2)} mm`;
     document.getElementById('resT').innerText = t.toFixed(2) + ' mm';
     document.getElementById('resK').innerText = `${K_gfmm.toFixed(1)} gf/mm (${K_Nmm.toFixed(2)} N/mm)`;
@@ -232,14 +267,13 @@ function calculateSpring() {
         messages.push(`✅ <b>安全驗證合格：</b>壓到底尚有 ${margin.toFixed(2)} mm 安全裕度，不卡死。`);
     }
 
-    if (!isNaN(targetF) && targetF > 0) {
-        const diff = Math.abs(F2_gf - targetF);
-        messages.push(`🎯 <b>受力配對：</b>目標受力 ${targetF} gf，常規彈簧推算壓到底實際受力約 <b>${Math.round(F2_gf)} gf</b> (誤差 ${Math.round(diff)} gf)。`);
+    if (C < 4.0) {
+        messages.push(`⚠️ <b>加工提醒：</b>彈簧指數 C = ${C.toFixed(2)} (< 4.0)，線徑相對外徑偏粗，機台捲製難度高，需與廠商確認能力。`);
+    } else if (C > 12.0) {
+        messages.push(`💡 <b>加工提醒：</b>彈簧指數 C = ${C.toFixed(2)} (> 12.0)，彈簧較軟易變形，成型時尺寸公差需特別注意。`);
     } else {
-        messages.push(`💡 <b>受力推算：</b>放進空間預壓時受力約 <b>${Math.round(F1_gf)} gf</b>，按壓到底受力約 <b>${Math.round(F2_gf)} gf</b>。`);
+        messages.push(`⚙️ <b>加工極佳：</b>彈簧指數 C = ${C.toFixed(2)}，處於黃金加工區間 (4~12)，成型非常穩定，好加工！`);
     }
-
-    messages.push(`⚙️ <b>常規加工：</b>圈數已鎖定為 ${n} 圈（0.5 圈倍數），線徑與節距均為工廠標準機台極易加工數據。`);
 
     statusBox.className = isWarning ? "status-box status-warning" : "status-box status-success";
     statusBox.innerHTML = messages.join('<br>');
