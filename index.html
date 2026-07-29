@@ -28,6 +28,9 @@
         .card .value { font-size: 1.35em; font-weight: bold; margin-top: 4px; }
         .card .label { font-size: 0.8em; font-weight: bold; }
         
+        /* 新增：受力單位轉換的小字樣式 */
+        .card .sub-value { font-size: 0.75em; font-weight: normal; margin-top: 5px; letter-spacing: 0.5px; }
+        
         /* 3D建模關鍵尺寸卡片 (綠色系) */
         .card-3d { background: #e8f8f5; border: 1.5px solid #a3e4d7; color: #117864; }
         .card-3d .value { color: #0e6655; }
@@ -35,6 +38,7 @@
         /* 機構驗證與受力卡片 (藍/紫色系) */
         .card-force { background: #ebf5fb; border: 1.5px solid #aed6f1; color: #21618c; }
         .card-force .value { color: #1b4f72; }
+        .card-force .sub-value { color: #5499c7; }
 
         /* 彈簧指數 C 值動態色彩標籤 */
         .c-tag { display: inline-block; padding: 4px 10px; border-radius: 12px; font-weight: bold; font-size: 0.9em; }
@@ -75,8 +79,8 @@
             <input type="number" id="compL" step="0.05" value="5.35">
         </div>
         <div class="form-group">
-            <label for="targetForce">壓到底希望的受力 (gf) [選填]</label>
-            <input type="number" id="targetForce" step="10" placeholder="例如：500 (無需求可留空)">
+            <label for="targetForce">壓到底希望的受力 (N) [選填]</label>
+            <input type="number" id="targetForce" step="0.1" placeholder="例如：5 (無需求可留空)">
         </div>
     </div>
 
@@ -146,10 +150,12 @@
             <div class="card card-force">
                 <div class="label">預壓受力 F1</div>
                 <div class="value" id="resF1">-</div>
+                <div class="sub-value" id="resF1_sub"></div>
             </div>
             <div class="card card-force">
                 <div class="label">壓到底受力 F2</div>
                 <div class="value" id="resF2">-</div>
+                <div class="sub-value" id="resF2_sub"></div>
             </div>
             <div class="card card-force">
                 <div class="label">極限壓縮高度 (實心)</div>
@@ -211,11 +217,19 @@ function getStarHTML(score10) {
     return html;
 }
 
+// 換算成 gf 或 kgf 以利小字顯示
+function formatForceSub(gf) {
+    if (gf >= 1000) {
+        return `(${(gf / 1000).toFixed(2)} kgf)`;
+    }
+    return `(${Math.round(gf)} gf)`;
+}
+
 function calculateSpring() {
     const D = parseFloat(document.getElementById('outerD').value);
     const spaceL = parseFloat(document.getElementById('spaceL').value);
     const compL = parseFloat(document.getElementById('compL').value);
-    const targetF = parseFloat(document.getElementById('targetForce').value);
+    const targetF_N = parseFloat(document.getElementById('targetForce').value); // 現在輸入的是 N
     let wireD = parseFloat(document.getElementById('wireD').value);
     let targetH0 = parseFloat(document.getElementById('targetH0').value);
     const n0 = parseFloat(document.getElementById('n0').value);
@@ -225,11 +239,13 @@ function calculateSpring() {
         return;
     }
 
-    // 1. 自動匹配常規線徑 (若未指定)
+    // 1. 自動匹配常規線徑 (強制推薦整數線徑 0.2, 0.3, 0.4...)
     if (isNaN(wireD)) {
-        if (D <= 2.2) wireD = 0.30;
-        else if (D <= 3.5) wireD = 0.40;
-        else wireD = 0.50;
+        if (D <= 1.8) wireD = 0.20;
+        else if (D <= 2.8) wireD = 0.30;
+        else if (D <= 3.8) wireD = 0.40;
+        else if (D <= 4.8) wireD = 0.50;
+        else wireD = 0.60;
     }
 
     // 2. 自動決定自由高度 H0 (若未指定)
@@ -247,9 +263,8 @@ function calculateSpring() {
 
     let n = 5.5;
     
-    if (!isNaN(targetF) && targetF > 0) {
-        const targetN = targetF * 0.00981;
-        const requiredK = targetN / maxDeflection;
+    if (!isNaN(targetF_N) && targetF_N > 0) {
+        const requiredK = targetF_N / maxDeflection;
         let exactN = (G_MODULUS * Math.pow(wireD, 4)) / (8 * Math.pow(D2, 3) * requiredK);
         n = Math.max(3.0, Math.round(exactN * 2) / 2);
     } else {
@@ -285,12 +300,15 @@ function calculateSpring() {
         score = 7.5;
     }
 
-    // 力學計算
+    // 力學計算 (主要以 N 為單位，並換算 gf)
     const K_Nmm = (G_MODULUS * Math.pow(wireD, 4)) / (8 * Math.pow(D2, 3) * n);
     const K_gfmm = K_Nmm / 0.00981;
     
-    const F1_gf = Math.max(0, preDeflection * K_gfmm);
-    const F2_gf = Math.max(0, maxDeflection * K_gfmm);
+    const F1_N = Math.max(0, preDeflection * K_Nmm);
+    const F2_N = Math.max(0, maxDeflection * K_Nmm);
+    
+    const F1_gf = F1_N / 0.00981;
+    const F2_gf = F2_N / 0.00981;
 
     // 填寫 3D 建模色塊數據
     document.getElementById('resD_out').innerText = D.toFixed(1) + ' mm';
@@ -299,9 +317,13 @@ function calculateSpring() {
     document.getElementById('resN1').innerText = n1.toFixed(1) + ' 圈';
     document.getElementById('resT').innerText = t.toFixed(2) + ' mm';
 
-    // 填寫機構驗證色塊數據
-    document.getElementById('resF1').innerText = Math.round(F1_gf) + ' gf';
-    document.getElementById('resF2').innerText = Math.round(F2_gf) + ' gf';
+    // 填寫機構驗證色塊數據 (顯示 N 以及小字 gf/kgf)
+    document.getElementById('resF1').innerText = F1_N.toFixed(2) + ' N';
+    document.getElementById('resF1_sub').innerText = formatForceSub(F1_gf);
+    
+    document.getElementById('resF2').innerText = F2_N.toFixed(2) + ' N';
+    document.getElementById('resF2_sub').innerText = formatForceSub(F2_gf);
+    
     document.getElementById('resSolidH').innerText = solidH.toFixed(2) + ' mm';
     document.getElementById('resMargin').innerText = margin.toFixed(2) + ' mm';
 
@@ -309,10 +331,12 @@ function calculateSpring() {
     document.getElementById('resIndexCell').innerHTML = cTagHTML;
     document.getElementById('resCoilsDetail').innerText = `有效 ${n} 圈 / 支承 ${n0} 圈`;
     document.getElementById('resD2D1').innerText = `${D2.toFixed(2)} / ${D1.toFixed(2)} mm`;
-    document.getElementById('resK').innerText = `${K_gfmm.toFixed(1)} gf/mm (${K_Nmm.toFixed(2)} N/mm)`;
+    
+    // 表格內的剛性改以 N/mm 為主
+    document.getElementById('resK').innerText = `${K_Nmm.toFixed(2)} N/mm (${K_gfmm.toFixed(1)} gf/mm)`;
     document.getElementById('resL').innerText = expL.toFixed(1) + ' mm';
 
-    // ★ 修正重點：先算出星星 HTML 再寫入 DOM ★
+    // 星星與綜合評分
     const starHTML = getStarHTML(score);
     document.getElementById('resScore').innerHTML = `<b>${score.toFixed(1)} / 10 分</b> <span class="stars-inline">${starHTML}</span>`;
 
