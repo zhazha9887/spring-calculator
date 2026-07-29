@@ -25,7 +25,6 @@
         .card-group-title { font-size: 0.95em; font-weight: bold; color: #7f8c8d; margin-bottom: 8px; }
         .result-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-bottom: 15px; }
         
-        /* 重點修正：使用 flexbox 讓內容無論有無小字都精準垂直居中 */
         .card { 
             padding: 10px 8px; 
             border-radius: 8px; 
@@ -96,19 +95,24 @@
     <div class="section-title">2. 尺寸設定 (未填則自動推薦最常規加工尺寸)</div>
     <div class="input-grid">
         <div class="form-group">
-            <label for="wireD">指定線徑 d (mm)</label>
-            <select id="wireD">
-                <option value="">-- 自動推薦整數標準線徑 --</option>
-                <option value="0.15">0.15 mm</option>
-                <option value="0.20">0.20 mm</option>
-                <option value="0.25">0.25 mm</option>
-                <option value="0.30">0.30 mm</option>
-                <option value="0.35">0.35 mm</option>
-                <option value="0.40">0.40 mm</option>
-                <option value="0.45">0.45 mm</option>
-                <option value="0.50">0.50 mm</option>
-                <option value="0.60">0.60 mm</option>
-            </select>
+            <label for="wireD">指定線徑 d (mm) [選填或直接輸入]</label>
+            <!-- 使用 datalist 讓使用者可挑選也可直接鍵入任何數字 -->
+            <input type="number" id="wireD" list="wireD_list" step="0.01" placeholder="留空自動推薦或直接輸入(如0.7, 0.8)">
+            <datalist id="wireD_list">
+                <option value="0.15">
+                <option value="0.20">
+                <option value="0.25">
+                <option value="0.30">
+                <option value="0.35">
+                <option value="0.40">
+                <option value="0.45">
+                <option value="0.50">
+                <option value="0.60">
+                <option value="0.70">
+                <option value="0.80">
+                <option value="1.00">
+                <option value="1.20">
+            </datalist>
         </div>
         <div class="form-group">
             <label for="targetH0">指定自由高度 H0 (mm)</label>
@@ -248,14 +252,18 @@ function calculateSpring() {
         return;
     }
 
+    // 1. 自動匹配常規整數線徑 (若未手動輸入)
     if (isNaN(wireD)) {
         if (D <= 1.8) wireD = 0.20;
         else if (D <= 2.8) wireD = 0.30;
         else if (D <= 3.8) wireD = 0.40;
         else if (D <= 4.8) wireD = 0.50;
-        else wireD = 0.60;
+        else if (D <= 6.0) wireD = 0.60;
+        else if (D <= 8.0) wireD = 0.80;
+        else wireD = 1.00;
     }
 
+    // 2. 自動決定自由高度 H0 (若未指定)
     if (isNaN(targetH0)) {
         const preLoad = (spaceL <= 10) ? 1.5 : 2.0;
         targetH0 = spaceL + preLoad;
