@@ -96,7 +96,6 @@
     <div class="input-grid">
         <div class="form-group">
             <label for="wireD">指定線徑 d (mm) [選填或直接輸入]</label>
-            <!-- 使用 datalist 讓使用者可挑選也可直接鍵入任何數字 -->
             <input type="number" id="wireD" list="wireD_list" step="0.01" placeholder="留空自動推薦或直接輸入(如0.7, 0.8)">
             <datalist id="wireD_list">
                 <option value="0.15">
@@ -252,7 +251,6 @@ function calculateSpring() {
         return;
     }
 
-    // 1. 自動匹配常規整數線徑 (若未手動輸入)
     if (isNaN(wireD)) {
         if (D <= 1.8) wireD = 0.20;
         else if (D <= 2.8) wireD = 0.30;
@@ -263,7 +261,6 @@ function calculateSpring() {
         else wireD = 1.00;
     }
 
-    // 2. 自動決定自由高度 H0 (若未指定)
     if (isNaN(targetH0)) {
         const preLoad = (spaceL <= 10) ? 1.5 : 2.0;
         targetH0 = spaceL + preLoad;
@@ -347,9 +344,10 @@ function calculateSpring() {
     let messages = [];
     let isWarning = false;
 
-    if (margin < 0.5) {
+    // ★ 修正重點：判斷條件改為 <= 0 才認定為壓死干涉 ★
+    if (margin <= 0) {
         isWarning = true;
-        messages.push(`⚠️ <b>干涉警告：壓到底安全裕度不足 (${margin.toFixed(2)} mm)！</b>彈簧會被壓死卡住，請減小線徑或減少圈數。`);
+        messages.push(`⚠️ <b>干涉警告：壓到底安全裕度不足 (${margin.toFixed(2)} mm)！</b>彈簧已被壓死卡住，請減小線徑或減少圈數。`);
     } else {
         messages.push(`✅ <b>干涉驗證合格：</b>壓到底尚有 ${margin.toFixed(2)} mm 裕度，確定不卡死。`);
     }
